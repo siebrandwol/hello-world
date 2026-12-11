@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catch the Stars</title>
+  <style>
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    canvas {
+      background: #1e293b;
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      touch-action: none;
+    }
+    #hud {
+      display: flex;
+      gap: 24px;
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+    }
+    button {
+      margin-top: 12px;
+      padding: 10px 20px;
+      font-size: 1rem;
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <span>Score: <strong id="score">0</strong></span>
+    <span>Lives: <strong id="lives">3</strong></span>
+  </div>
+  <canvas id="game" width="400" height="500"></canvas>
+  <button id="restart">Play Again</button>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+    const restartBtn = document.getElementById('restart');
+
+    let paddle, stars, score, lives, gameOver, frame;
+
+    function init() {
+      paddle = { x: 160, y: 460, w: 80, h: 14 };
+      stars = [];
+      score = 0;
+      lives = 3;
+      gameOver = false;
+      frame = 0;
+      scoreEl.textContent = score;
+      livesEl.textContent = lives;
+      restartBtn.style.display = 'none';
+      loop();
+    }
+
+    function movePaddle(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      paddle.x = Math.max(0, Math.min(canvas.width - paddle.w, clientX - rect.left - paddle.w / 2));
+    }
+    canvas.addEventListener('mousemove', e => movePaddle(e.clientX));
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      movePaddle(e.touches[0].clientX);
+    }, { passive: false });
+
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.key] = true);
+    window.addEventListener('keyup', e => keys[e.key] = false);
+
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (keys['ArrowLeft']) paddle.x = Math.max(0, paddle.x - 6);
+      if (keys['ArrowRight']) paddle.x = Math.min(canvas.width - paddle.w, paddle.x + 6);
+
+      if (++frame % 50 === 0) {
+        stars.push({
+          x: Math.random() * (canvas.width - 20) + 10,
+          y: -10,
+          r: 10,
+          speed: 2.5 + score * 0.1
+        });
+      }
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+
+      ctx.fillStyle = '#facc15';
+      for (let i = stars.length - 1; i >= 0; i--) {
+        const s = stars[i];
+        s.y += s.speed;
+
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (s.y + s.r >= paddle.y && s.y - s.r <= paddle.y + paddle.h && s.x >= paddle.x && s.x <= paddle.x + paddle.w) {
+          stars.splice(i, 1);
+          score++;
+          scoreEl.textContent = score;
+        } else if (s.y - s.r > canvas.height) {
+          stars.splice(i, 1);
+          lives--;
+          livesEl.textContent = lives;
+          if (lives <= 0) gameOver = true;
+        }
+      }
+
+      if (gameOver) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 32px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('Game Over!', canvas.width / 2, canvas.height / 2);
+        restartBtn.style.display = 'inline-block';
+      } else {
+        requestAnimationFrame(loop);
+      }
+    }
+
+    restartBtn.addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>
